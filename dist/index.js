@@ -40735,13 +40735,18 @@ const parseOneLine = (line, hasBranch = false) => {
     if (!line) {
         return null;
     }
-    const parsedLine = line.split('   ').filter((l) => l);
+    // with `precision` in the coverage config the percentage is wider, and can be
+    // only one or two spaces after the column before it
+    const parsedLine = line
+        .replace(/\s(\d+\.\d+%)/, '   $1')
+        .split('   ')
+        .filter((l) => l);
     const minCols = hasBranch ? 6 : 4;
     if (parsedLine.length < minCols) {
         return null;
     }
-    const lastItem = parsedLine[parsedLine.length - 1];
-    const isFullCoverage = lastItem === '100%';
+    const lastItem = parsedLine[parsedLine.length - 1].trim();
+    const isFullCoverage = /^100(\.0+)?%$/.test(lastItem);
     const cover = isFullCoverage
         ? '100%'
         : parsedLine[parsedLine.length - 2].trim();
