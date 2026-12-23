@@ -1,5 +1,13 @@
 # Changelog of the Pytest Coverage Comment
 
+## [Pytest Coverage Comment 1.13.2](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.2)
+
+**Release Date:** 2026-12-23
+
+#### Changes
+
+- fix the coverage table for txt reports from coverage.py configured with `precision` (e.g. `66.67%`): files with `100.00%` coverage were missing from the table, and the missed-lines and coverage columns were merged when the wider percentage left fewer than three spaces before it (#334), thanks to [@Mohanad49](https://github.com/Mohanad49) for contribution
+
 ## [Pytest Coverage Comment 1.13.1](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.1)
 
 **Release Date:** 2026-11-08
