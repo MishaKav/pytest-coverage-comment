@@ -149,6 +149,20 @@ describe('parseOneLine', () => {
     });
   });
 
+  test('keeps a percentage in the file name', () => {
+    for (const cover of ['67%', '66.67%']) {
+      expect(
+        parseOneLine(`pkg/up 1.25%.py       6      2  ${cover.padStart(6)}   4, 8`),
+      ).toEqual({
+        name: 'pkg/up 1.25%.py',
+        stmts: '6',
+        miss: '2',
+        cover,
+        missing: ['4', '8'],
+      });
+    }
+  });
+
   test('handles 100% coverage with decimals', () => {
     for (const line of [
       'pkg/full.py           1      0 100.00%',

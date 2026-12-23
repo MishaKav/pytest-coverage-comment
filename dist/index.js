@@ -40736,9 +40736,9 @@ const parseOneLine = (line, hasBranch = false) => {
         return null;
     }
     // with `precision` in the coverage config the percentage is wider, and can be
-    // only one or two spaces after the column before it
+    // only one or two spaces after the number before it
     const parsedLine = line
-        .replace(/\s(\d+\.\d+%)/, '   $1')
+        .replace(/(\s\d+)\s+(\d+\.\d+%)(?=\s{3}|\s*$)/, '$1   $2')
         .split('   ')
         .filter((l) => l);
     const minCols = hasBranch ? 6 : 4;
