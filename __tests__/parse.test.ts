@@ -121,6 +121,59 @@ describe('parseOneLine', () => {
   test('should return null for lines with too few columns', () => {
     expect(parseOneLine('short line')).toBeNull();
   });
+
+  // reports of coverage.py with `precision = 2`, the percentage can be one space after the column before it
+  test('parses percentages with decimals', () => {
+    expect(
+      parseOneLine('pkg/calc.py           6      2  66.67%   4, 8'),
+    ).toEqual({
+      name: 'pkg/calc.py',
+      stmts: '6',
+      miss: '2',
+      cover: '66.67%',
+      missing: ['4', '8'],
+    });
+    expect(
+      parseOneLine(
+        'pkg/calc.py           6      2      2      1  62.50%   4, 8',
+        true,
+      ),
+    ).toEqual({
+      name: 'pkg/calc.py',
+      stmts: '6',
+      miss: '2',
+      branch: '2',
+      brpart: '1',
+      cover: '62.50%',
+      missing: ['4', '8'],
+    });
+  });
+
+  test('keeps a percentage in the file name', () => {
+    for (const cover of ['67%', '66.67%']) {
+      expect(
+        parseOneLine(`pkg/up 1.25%.py       6      2  ${cover.padStart(6)}   4, 8`),
+      ).toEqual({
+        name: 'pkg/up 1.25%.py',
+        stmts: '6',
+        miss: '2',
+        cover,
+        missing: ['4', '8'],
+      });
+    }
+  });
+
+  test('handles 100% coverage with decimals', () => {
+    for (const line of [
+      'pkg/full.py           1      0 100.00%',
+      'pkg/full.py       1      0  100.00%',
+    ]) {
+      const result = parseOneLine(line);
+      expect(result!.miss).toBe('0');
+      expect(result!.cover).toBe('100%');
+      expect(result!.missing).toBeNull();
+    }
+  });
 });
 
 describe('parseTotalLine', () => {
@@ -141,6 +194,15 @@ describe('parseTotalLine', () => {
 
   test('should return null for short lines', () => {
     expect(parseTotalLine('TOTAL  10')).toBeNull();
+  });
+
+  test('parses percentages with decimals', () => {
+    expect(
+      parseTotalLine('TOTAL                 7      2  71.43%')!.cover,
+    ).toBe('71.43%');
+    expect(parseTotalLine('TOTAL             1      0  100.00%')!.cover).toBe(
+      '100.00%',
+    );
   });
 });
 
