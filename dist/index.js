@@ -40688,14 +40688,16 @@ const getCoverageReport = (options) => {
     return { html: '', coverage: '0', color: 'red', warnings: 0 };
 };
 exports.getCoverageReport = getCoverageReport;
+// get index of the line where the coverage report starts, the output of failed tests comes before it
+const getReportStart = (lines) => lines.findIndex((l) => l.includes('coverage: platform'));
 // get actual lines from coverage-file
 const getActualLines = (data) => {
     if (!data || !data.length) {
         return null;
     }
     const lines = data.split('\n');
-    const startIndex = lines.findIndex((l) => l.includes('coverage: platform'));
-    const endIndex = lines.findIndex((l) => l.includes('TOTAL '));
+    const startIndex = getReportStart(lines);
+    const endIndex = lines.findIndex((l, i) => i > startIndex && l.includes('TOTAL '));
     if (startIndex === -1) {
         return null;
     }
@@ -40709,7 +40711,8 @@ const getTotal = (data) => {
         return null;
     }
     const lines = data.split('\n');
-    const line = lines.find((l) => l.includes('TOTAL    '));
+    const startIndex = getReportStart(lines);
+    const line = lines.find((l, i) => i > startIndex && l.includes('TOTAL    '));
     const hasBranch = hasBranchCoverage(data);
     return parseTotalLine(line ?? null, hasBranch);
 };
