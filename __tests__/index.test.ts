@@ -145,6 +145,9 @@ describe('createOrEditComment', () => {
       ]);
       await run(octokit);
 
+      expect(octokit.rest.issues.listComments).toHaveBeenCalledWith(
+        expect.objectContaining({ per_page: 100 }),
+      );
       expect(octokit.rest.issues.createComment).not.toHaveBeenCalled();
       expect(octokit.rest.issues.updateComment).toHaveBeenCalledWith(
         expect.objectContaining({ comment_id: 999, body: `${WATERMARK}new` }),
