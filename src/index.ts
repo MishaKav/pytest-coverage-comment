@@ -192,7 +192,7 @@ const handlePermissionError = (
   throw error;
 };
 
-const createOrEditComment = async (
+export const createOrEditComment = async (
   octokit: ReturnType<typeof github.getOctokit>,
   repo: string,
   owner: string,
@@ -203,10 +203,11 @@ const createOrEditComment = async (
 ): Promise<void> => {
   try {
     // Now decide if we should issue a new comment or edit an old one
-    const { data: comments } = await octokit.rest.issues.listComments({
+    const comments = await octokit.paginate(octokit.rest.issues.listComments, {
       repo,
       owner,
       issue_number,
+      per_page: 100,
     });
 
     const comment = comments.find((c: { body?: string }) =>
