@@ -837,8 +837,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        # Skips old commits, and branches with more than one open pull request
         run: |
-          number=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$HEAD" --jq '.[0].number // empty')
+          number=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$HEAD" --jq 'map(select(.head.sha == env.HEAD_SHA)) | if length == 1 then .[0].number else empty end')
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
       - name: Pytest coverage comment
