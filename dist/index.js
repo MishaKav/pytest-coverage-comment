@@ -39307,7 +39307,7 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.tooLongNotice = exports.enforceCommentLength = exports.truncateSummary = exports.resolveCommitSha = exports.MAX_COMMENT_LENGTH = void 0;
+exports.createOrEditComment = exports.tooLongNotice = exports.enforceCommentLength = exports.truncateSummary = exports.resolveCommitSha = exports.MAX_COMMENT_LENGTH = void 0;
 const core = __importStar(__nccwpck_require__(7484));
 const github = __importStar(__nccwpck_require__(3228));
 const parse_1 = __nccwpck_require__(2828);
@@ -39424,10 +39424,11 @@ error, context) => {
 const createOrEditComment = async (octokit, repo, owner, issue_number, body, WATERMARK, context) => {
     try {
         // Now decide if we should issue a new comment or edit an old one
-        const { data: comments } = await octokit.rest.issues.listComments({
+        const comments = await octokit.paginate(octokit.rest.issues.listComments, {
             repo,
             owner,
             issue_number,
+            per_page: 100,
         });
         const comment = comments.find((c) => c.body?.startsWith(WATERMARK));
         if (comment) {
@@ -39453,6 +39454,7 @@ const createOrEditComment = async (octokit, repo, owner, issue_number, body, WAT
         handlePermissionError(error, context);
     }
 };
+exports.createOrEditComment = createOrEditComment;
 const main = async () => {
     const token = core.getInput('github-token', { required: true });
     const title = core.getInput('title', { required: false });
@@ -39818,7 +39820,7 @@ const main = async () => {
             }
         }
         else {
-            await createOrEditComment(octokit, repo, owner, issue_number, commentBody, WATERMARK, context);
+            await (0, exports.createOrEditComment)(octokit, repo, owner, issue_number, commentBody, WATERMARK, context);
         }
     }
     else if (eventName === 'workflow_dispatch' ||
@@ -39849,7 +39851,7 @@ const main = async () => {
                 }
             }
             else {
-                await createOrEditComment(octokit, repo, owner, issue_number, commentBody, WATERMARK, context);
+                await (0, exports.createOrEditComment)(octokit, repo, owner, issue_number, commentBody, WATERMARK, context);
             }
         }
     }
@@ -40688,14 +40690,16 @@ const getCoverageReport = (options) => {
     return { html: '', coverage: '0', color: 'red', warnings: 0 };
 };
 exports.getCoverageReport = getCoverageReport;
+// get index of the line where the coverage report starts, the output of failed tests comes before it
+const getReportStart = (lines) => lines.findIndex((l) => l.includes('coverage: platform'));
 // get actual lines from coverage-file
 const getActualLines = (data) => {
     if (!data || !data.length) {
         return null;
     }
     const lines = data.split('\n');
-    const startIndex = lines.findIndex((l) => l.includes('coverage: platform'));
-    const endIndex = lines.findIndex((l) => l.includes('TOTAL '));
+    const startIndex = getReportStart(lines);
+    const endIndex = lines.findIndex((l, i) => i > startIndex && l.includes('TOTAL '));
     if (startIndex === -1) {
         return null;
     }
@@ -40709,7 +40713,8 @@ const getTotal = (data) => {
         return null;
     }
     const lines = data.split('\n');
-    const line = lines.find((l) => l.includes('TOTAL    '));
+    const startIndex = getReportStart(lines);
+    const line = lines.find((l, i) => i > startIndex && l.includes('TOTAL    '));
     const hasBranch = hasBranchCoverage(data);
     return parseTotalLine(line ?? null, hasBranch);
 };

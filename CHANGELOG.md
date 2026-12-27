@@ -1,5 +1,14 @@
 # Changelog of the Pytest Coverage Comment
 
+## [Pytest Coverage Comment 1.13.3](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.3)
+
+**Release Date:** 2026-12-27
+
+#### Changes
+
+- fix wrong coverage and missing files for txt reports when a failed test prints a line with `TOTAL`: pytest shows that output before the coverage report, and it was taken for the total of the report (#336), thanks to [@Mohanad49](https://github.com/Mohanad49) for contribution
+- fix a new coverage comment being posted on every run, instead of updating the previous one, when the pull request has more than 30 comments (#337), thanks to [@Mohanad49](https://github.com/Mohanad49) for contribution
+
 ## [Pytest Coverage Comment 1.13.2](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.2)
 
 **Release Date:** 2026-12-23
