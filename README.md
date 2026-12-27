@@ -102,6 +102,17 @@ Add this action to your workflow:
     junitxml-path: ./pytest.xml
 ```
 
+> **Which version to use**
+>
+> - `@v1` gets new features and fixes automatically. The tag moves with every release.
+> - An exact commit never changes until you change it. This is the safest option, and Dependabot can still open update pull requests for it:
+>
+>   ```yaml
+>   uses: MishaKav/pytest-coverage-comment@a255dd87cfff6302226bd9fc87f2bee34666817d # v1.13.3
+>   ```
+>
+> - Avoid `@main`. It runs the latest commit, even if it was not released yet.
+
 <details>
 <summary>📖 Complete workflow example</summary>
 
@@ -752,19 +763,96 @@ Instead of a badge image:
 
 **Root Cause**: GitHub restricts the `GITHUB_TOKEN` to **read-only** for `pull_request` events triggered from forks. This is a security measure — even if your workflow has `pull-requests: write`, the token is downgraded for fork PRs.
 
-**Solution**: Use the `pull_request_target` event, which runs in the context of the base branch and gets a token with write permissions:
+**Solution**: Use two workflows. The first one runs the tests from the fork with a read-only token and saves the reports. The second one never runs code from the fork. It only reads the reports and writes the comment.
+
+`.github/workflows/tests.yml`:
 
 ```yaml
+name: Tests
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  pull_request:
 
 permissions:
   contents: read
-  pull-requests: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: 3.11
+
+      - name: Install dependencies
+        run: |
+          pip install pytest pytest-cov
+
+      - name: Run tests with coverage
+        shell: bash
+        run: |
+          pytest --junitxml=pytest.xml --cov-report=term-missing:skip-covered --cov=src tests/ | tee pytest-coverage.txt
+
+      - name: Save the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-reports
+          path: |
+            pytest-coverage.txt
+            pytest.xml
 ```
 
-> **Security Warning**: `pull_request_target` runs with access to the base repo's secrets and a write token. Never checkout and run untrusted code from the fork with these elevated permissions. Only check out the base branch code, or carefully limit what fork code is executed.
+`.github/workflows/coverage-comment.yml` (it starts working after it is merged to your default branch):
+
+```yaml
+name: Coverage comment
+on:
+  workflow_run:
+    workflows: ['Tests'] # The name of the first workflow
+    types: [completed]
+
+permissions:
+  actions: read # Required for downloading the reports
+  contents: read
+  pull-requests: write # Required for creating/updating PR comments
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    steps:
+      - name: Download the reports
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-reports
+          path: coverage-reports
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
+        run: |
+          number=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$HEAD" --jq '.[0].number // empty')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Pytest coverage comment
+        if: steps.pr.outputs.number != ''
+        uses: MishaKav/pytest-coverage-comment@v1
+        with:
+          issue-number: ${{ steps.pr.outputs.number }}
+          pytest-coverage-path: ./coverage-reports/pytest-coverage.txt
+          junitxml-path: ./coverage-reports/pytest.xml
+```
+
+> **Security Warning**: The second workflow has a write token. Don't check out or run code from the fork in it, and treat the downloaded reports as untrusted data.
+
+**What about `pull_request_target`?** Earlier versions of this README recommended it. Since December 2, 2026 GitHub [blocks it by default in public repositories](https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/), unless a GitHub Actions event policy allows it. The action still supports this event. Before you allow it, make sure that the workflow never runs code from the fork. See [Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
 
 ### Unrecognized Arguments Error
 
