@@ -448,6 +448,42 @@ describe('parse', () => {
   });
 });
 
+// pytest prints the output of failed tests before the coverage report
+describe('TOTAL in the output of a failed test', () => {
+  const report = [
+    '__________________________________ test_total __________________________________',
+    '----------------------------- Captured stdout call -----------------------------',
+    'Invoice',
+    'TOTAL     3      0   100%',
+    '_______________ coverage: platform linux, python 3.14.6-final-0 ________________',
+    '',
+    'Name                Stmts   Miss  Cover   Missing',
+    '-------------------------------------------------',
+    'src/shop/calc.py       15      8    47%   8-10, 14-16, 20-21',
+    'src/shop/full.py        2      0   100%',
+    '-------------------------------------------------',
+    'TOTAL                  17      8    53%',
+    '=========================== short test summary info ============================',
+    'FAILED tests/test_bad.py::test_total - AssertionError',
+  ].join('\n');
+
+  test('reads the total of the coverage report', () => {
+    expect(getTotal(report)).toEqual({
+      name: 'TOTAL',
+      stmts: '17',
+      miss: '8',
+      cover: '53%',
+    });
+  });
+
+  test('keeps the files of the coverage report', () => {
+    expect(parse(report)!.map((line) => line.name)).toEqual([
+      'src/shop/calc.py',
+      'src/shop/full.py',
+    ]);
+  });
+});
+
 describe('untrusted report values', () => {
   // minimal pytest-cov text report with one file row
   const report = (row: string, total = '80%'): string =>
