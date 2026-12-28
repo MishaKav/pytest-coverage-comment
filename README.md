@@ -102,6 +102,13 @@ Add this action to your workflow:
     junitxml-path: ./pytest.xml
 ```
 
+> **Which version to use**
+>
+> - `@v1` gets new features and fixes automatically. The tag moves with every release.
+> - `@v1.13.3` (an exact version) never changes. Our releases are [immutable](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) since v1.7.0, so the tag can't be moved to other code. Dependabot can open update pull requests for it.
+> - If your organization requires a full commit SHA, that works too.
+> - Avoid `@main`. It runs the latest commit, even if it was not released yet.
+
 <details>
 <summary>📖 Complete workflow example</summary>
 
@@ -120,10 +127,10 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version: 3.11
 
@@ -493,7 +500,7 @@ jobs:
   update-badge:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -516,7 +523,7 @@ jobs:
           sed -i '/<!-- Pytest Coverage Comment:Begin -->/,/<!-- Pytest Coverage Comment:End -->/c\<!-- Pytest Coverage Comment:Begin -->\n${{ steps.coverage.outputs.coverageHtml }}\n<!-- Pytest Coverage Comment:End -->' ./README.md
 
       - name: Commit changes
-        uses: stefanzweifel/git-auto-commit-action@v5
+        uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: 'docs: update coverage badge'
           file_pattern: README.md
@@ -564,7 +571,7 @@ Displays coverage as `85% (42/50)` instead of a badge image.
     junitxml-path: ./pytest.xml
 
 - name: Dynamic Badges
-  uses: schneegans/dynamic-badges-action@v1.7.0
+  uses: schneegans/dynamic-badges-action@v1.9.0
   with:
     auth: ${{ secrets.GIST_SECRET }}
     gistID: your-gist-id
@@ -752,19 +759,98 @@ Instead of a badge image:
 
 **Root Cause**: GitHub restricts the `GITHUB_TOKEN` to **read-only** for `pull_request` events triggered from forks. This is a security measure — even if your workflow has `pull-requests: write`, the token is downgraded for fork PRs.
 
-**Solution**: Use the `pull_request_target` event, which runs in the context of the base branch and gets a token with write permissions:
+**Solution**: Use two workflows. The first one runs the tests from the fork with a read-only token and saves the reports. The second one never runs code from the fork. It only reads the reports and writes the comment.
+
+`.github/workflows/tests.yml`:
 
 ```yaml
+name: Tests
 on:
-  pull_request_target:
-    types: [opened, synchronize, reopened]
+  pull_request:
 
 permissions:
   contents: read
-  pull-requests: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: 3.11
+
+      - name: Install dependencies
+        run: |
+          pip install pytest pytest-cov
+
+      - name: Run tests with coverage
+        shell: bash
+        run: |
+          pytest --junitxml=pytest.xml --cov-report=term-missing:skip-covered --cov=src tests/ | tee pytest-coverage.txt
+
+      - name: Save the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-reports
+          path: |
+            pytest-coverage.txt
+            pytest.xml
 ```
 
-> **Security Warning**: `pull_request_target` runs with access to the base repo's secrets and a write token. Never checkout and run untrusted code from the fork with these elevated permissions. Only check out the base branch code, or carefully limit what fork code is executed.
+`.github/workflows/coverage-comment.yml` (it starts working after it is merged to your default branch):
+
+```yaml
+name: Coverage comment
+on:
+  workflow_run:
+    workflows: ['Tests'] # The name of the first workflow
+    types: [completed]
+
+permissions:
+  actions: read # Required for downloading the reports
+  contents: read
+  pull-requests: write # Required for creating/updating PR comments
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled'
+    steps:
+      - name: Download the reports
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-reports
+          path: coverage-reports
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.workflow_run.head_repository.owner.login }}:${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        # Skips old commits, and branches with more than one open pull request
+        run: |
+          number=$(gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open -f head="$HEAD" --jq 'map(select(.head.sha == env.HEAD_SHA)) | if length == 1 then .[0].number else empty end')
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Pytest coverage comment
+        if: steps.pr.outputs.number != ''
+        uses: MishaKav/pytest-coverage-comment@v1
+        with:
+          issue-number: ${{ steps.pr.outputs.number }}
+          pytest-coverage-path: ./coverage-reports/pytest-coverage.txt
+          junitxml-path: ./coverage-reports/pytest.xml
+```
+
+> **Security Warning**: The second workflow has a write token. Don't check out or run code from the fork in it, and treat the downloaded reports as untrusted data.
+
+**What about `pull_request_target`?** Earlier versions of this README recommended it. Since December 2, 2026 GitHub [blocks it by default in public repositories](https://blog.github.com/changelog/2026-12-02-github-actions-will-block-pull-request-target-by-default-in-affected-public-repo/), unless a GitHub Actions event policy allows it. The action still supports this event. Before you allow it, make sure that the workflow never runs code from the fork. See [Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
 
 ### Unrecognized Arguments Error
 
