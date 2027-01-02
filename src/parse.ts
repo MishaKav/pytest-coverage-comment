@@ -122,19 +122,14 @@ const getWarnings = (data: string | null): number => {
     return 0;
   }
 
-  const WARNINGS_KEY = ' warnings in ';
-  if (!data.includes(WARNINGS_KEY)) {
-    return 0;
-  }
+  // the summary of pytest, e.g. `1 passed, 1 warning, 2 errors in 0.05s`.
+  // it's the last one, failed tests can print a similar line before it
+  const summary = data
+    .split('\n')
+    .findLast((l) => /\b\d+ [a-z ]+ in \d+\.\d+ ?s/.test(l));
+  const warnings = summary?.match(/\b(\d+) warnings?\b/);
 
-  const line = data.split('\n').find((l) => l.includes(WARNINGS_KEY));
-  if (!line) {
-    return 0;
-  }
-  const lineArr = line.split(' ');
-  const indexOfWarnings = lineArr.findIndex((i) => i === 'warnings');
-
-  return parseInt(lineArr[indexOfWarnings - 1]);
+  return warnings ? parseInt(warnings[1]) : 0;
 };
 
 // parse one line from coverage-file
