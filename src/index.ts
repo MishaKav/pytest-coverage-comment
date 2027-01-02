@@ -674,7 +674,7 @@ const main = async (): Promise<void> => {
     await core.summary.addRaw(truncatedBody, true).write();
     if (!issueNumberInput) {
       // prettier-ignore
-      core.warning(`To use this action on a \`${eventName}\`, you need to pass a pull request number.`)
+      core.warning(`To use this action on a \`${eventName}\`, you need to pass a pull request number.`);
     } else {
       if (createNewComment) {
         core.info('Creating a new comment');
@@ -703,7 +703,7 @@ const main = async (): Promise<void> => {
   } else {
     if (!options.hideComment) {
       // prettier-ignore
-      core.warning(`This action supports comments only on \`pull_request\`, \`pull_request_target\`, \`push\`, \`workflow_run\` and \`workflow_dispatch\`  events. \`${eventName}\` events are not supported.\nYou can use the output of the action.`)
+      core.warning(`This action supports comments only on \`pull_request\`, \`pull_request_target\`, \`push\`, \`workflow_run\` and \`workflow_dispatch\`  events. \`${eventName}\` events are not supported.\nYou can use the output of the action.`);
     }
   }
 };
@@ -750,7 +750,7 @@ const getChangedFiles = async (
       }
       default:
         // prettier-ignore
-        core.warning(`\`report-only-changed-files: true\` supports only on \`pull_request\`, \`workflow_run\`, \`workflow_dispatch\` and \`push\`. Other \`${eventName}\` events are not supported.`)
+        core.warning(`\`report-only-changed-files: true\` supports only on \`pull_request\`, \`workflow_run\`, \`workflow_dispatch\` and \`push\`. Other \`${eventName}\` events are not supported.`);
         return null;
     }
 

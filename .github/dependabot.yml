@@ -26,6 +26,10 @@ updates:
       - dependency-name: '@actions/github'
         update-types:
           - version-update:semver-major
+      # typescript-eslint supports only typescript <6.1, so npm ci fails on v7
+      - dependency-name: typescript
+        update-types:
+          - version-update:semver-major
 
   - package-ecosystem: github-actions
     directory: /
