@@ -28,17 +28,12 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    outputs:
-      tag: ${{ steps.release.outputs.tag }}
-      major: ${{ steps.release.outputs.major }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          persist-credentials: false
 
-      - name: Create release
-        id: release
+      - name: Create release and move the major tag
         env:
           GH_TOKEN: ${{ github.token }}
           MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
@@ -61,7 +56,10 @@ jobs:
             git merge-base --is-ancestor "$major^{commit}" "$MERGE_SHA" || fail "$major already points to a newer commit than $tag"
           fi
 
-          if gh release view "$tag" > /dev/null 2>&1; then
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || true)
+          if [ "$draft" = true ]; then
+            fail "$tag exists as a draft release, publish or delete it and re-run"
+          elif [ "$draft" = false ]; then
             echo "Release $tag already exists"
           else
             # the "#### Changes" part of this version's entry, up to the next version
@@ -81,14 +79,5 @@ jobs:
             gh release create "$tag" --target "$MERGE_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
           fi
 
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "major=$major" >> "$GITHUB_OUTPUT"
-
-  update-main-version:
-    needs: release
-    permissions:
-      contents: write
-    uses: ./.github/workflows/update-main-version.yml
-    with:
-      target: ${{ needs.release.outputs.tag }}
-      major_version: ${{ needs.release.outputs.major }}
+          # same as the "Update Main Version" workflow
+          git push origin "$MERGE_SHA:refs/tags/$major" --force
