@@ -1,5 +1,13 @@
 # Changelog of the Pytest Coverage Comment
 
+## [Pytest Coverage Comment 1.13.5](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.5)
+
+**Release Date:** 2027-01-02
+
+#### Changes
+
+- rebuild the action's bundle (`dist/`) with `@vercel/ncc` 0.45.1, no change in behavior (#348)
+
 ## [Pytest Coverage Comment 1.13.4](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.4)
 
 **Release Date:** 2027-01-02
