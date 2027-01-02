@@ -1,0 +1,86 @@
+name: Auto Release
+run-name: 'Auto release: ${{ github.event.pull_request.title }}'
+
+# When a pull request with the `auto-release` label is merged into main:
+# 1. create the release for the version in package.json, with its CHANGELOG.md entry as the notes
+# 2. run the "Update Main Version" workflow, to move v1 to it
+# The version must not be released yet and needs a changelog entry, usually both come with the pull request.
+# GitHub doesn't run this workflow when the last commit of the pull request has `[skip ci]`.
+
+on:
+  # the token is read-only for pull requests from forks and Dependabot, so a release
+  # has to come from a branch of this repository. GitHub blocks `pull_request_target`
+  # by default in public repositories
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+# one release at a time, so an older one can't move v1 back.
+# `queue: max` keeps all the waiting runs, by default a new run cancels the one that waits
+concurrency:
+  group: auto-release
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'auto-release')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+      actions: write # run the "Update Main Version" workflow
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # the files as they were merged, main may already have newer commits
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+          fetch-depth: 0
+
+      - name: Create release and move v1 to it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Unexpected version in package.json: $version"
+          tag="v$version"
+          main_version="${tag%%.*}"
+
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            # fine when this run is a retry, otherwise the version was not bumped
+            [ "$(git rev-parse "$tag^{commit}")" = "$MERGE_SHA" ] || fail "$tag is already released, bump the version in the pull request"
+          fi
+
+          # a retry of an old run must not move v1 back
+          if git rev-parse -q --verify "refs/tags/$main_version" > /dev/null; then
+            git merge-base --is-ancestor "$main_version^{commit}" "$MERGE_SHA" || fail "$main_version already points to a newer commit than $tag"
+          fi
+
+          draft=$(gh release view "$tag" --json isDraft --jq .isDraft 2> /dev/null || true)
+          [ "$draft" != true ] || fail "$tag exists as a draft release, publish or delete it and re-run"
+
+          # a retry skips this when the release was already created
+          if [ -z "$draft" ]; then
+            # the "#### Changes" part of this version's entry, up to the next version
+            changes=$(awk -v heading="## [Pytest Coverage Comment $version](" '
+              /^## / { found = index($0, heading) == 1; changes = 0; next }
+              found && /^#### Changes/ { changes = 1; next }
+              changes { print }
+            ' CHANGELOG.md)
+            [[ "$changes" =~ [^[:space:]] ]] || fail "No changes for $version in CHANGELOG.md"
+
+            previous=$(gh release view --json tagName --jq .tagName)
+            compare="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...$tag"
+            notes=$(printf "## What's Changed\n%s\n\n**Full Changelog**: %s" "$changes" "$compare")
+            gh release create "$tag" --target "$MERGE_SHA" --title "$tag" --notes "$notes" --latest
+          fi
+
+          # wait for it, so a failure there fails this run too.
+          # a new main version (v2) has to be added to the options of that workflow first
+          run_url=$(gh workflow run update-main-version.yml --ref main -f target="$tag" -f major_version="$main_version")
+          echo "$run_url"
+          gh run watch "${run_url##*/}" --exit-status > /dev/null || fail "$tag is released, but $main_version was not moved: $run_url"
