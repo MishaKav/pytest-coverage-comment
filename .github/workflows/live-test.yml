@@ -3,8 +3,7 @@ on:
   pull_request:
 
 permissions:
-  contents: write
-  checks: write
+  contents: read
   pull-requests: write
 
 jobs:
@@ -19,7 +18,8 @@ jobs:
         # fork PRs get a read-only GITHUB_TOKEN, so posting the comment fails there;
         # keep the parsing and outputs tested without failing the job
         continue-on-error: ${{ github.event.pull_request.head.repo.fork }}
-        uses: MishaKav/pytest-coverage-comment@main
+        # the action from this pull request (its committed dist/), not the released one
+        uses: ./
         with:
           pytest-coverage-path: ./data/pytest-coverage_4.txt
           junitxml-path: ./data/pytest_1.xml
@@ -39,18 +39,3 @@ jobs:
           echo "Coverage Time - ${{ steps.coverageComment.outputs.time }}"
 
           echo "Not Success Test Info - ${{ steps.coverageComment.outputs.notSuccessTestInfo }}"
-
-      - name: Create the Badge
-        # skipped on Dependabot and fork pull requests, which get no secrets
-        if: env.BADGE_AUTH != ''
-        env:
-          BADGE_AUTH: ${{ secrets.PYTEST_COVERAGE_COMMENT }}
-        uses: schneegans/dynamic-badges-action@v1.9.0
-        with:
-          auth: ${{ env.BADGE_AUTH }}
-          gistID: 5e90d640f8c212ab7bbac38f72323f80
-          filename: pytest-coverage-comment__main.json
-          label: Coverage Report
-          message: ${{ steps.coverageComment.outputs.coverage }}
-          color: ${{ steps.coverageComment.outputs.color }}
-          namedLogo: python

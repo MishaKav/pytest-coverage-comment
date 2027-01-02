@@ -1,12 +1,13 @@
 name: Update Coverage in README
 on:
-  push:
-    paths-ignore:
+  # pull requests from forks get the checks too, they don't trigger `push` here
+  pull_request:
+    paths-ignore: &ignored
       - '**/*.md'
-      - '**/*.yml'
-      - '.github/**'
       - 'data/**'
-      - 'dist/**'
+  push:
+    branches: [main]
+    paths-ignore: *ignored
 
 permissions:
   contents: read
