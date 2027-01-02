@@ -2,8 +2,9 @@ name: Auto Release
 run-name: 'Auto release: ${{ github.event.pull_request.title }}'
 
 # When a pull request with the `auto-release` label is merged into main:
-# 1. create the release for the version in package.json, with its CHANGELOG.md entry as the notes
-# 2. run the "Update Main Version" workflow, to move v1 to it
+# 1. run the tests and check that dist/ is up to date, nothing is released when they fail
+# 2. create the release for the version in package.json, with its CHANGELOG.md entry as the notes
+# 3. run the "Update Main Version" workflow, to move v1 to it
 # The version must not be released yet and needs a changelog entry, usually both come with the pull request.
 # GitHub doesn't run this workflow when the last commit of the pull request has `[skip ci]`.
 
@@ -25,8 +26,27 @@ permissions:
   contents: read
 
 jobs:
-  release:
+  # a separate job, so the npm packages never run with the write token of the release
+  tests:
     if: github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'auto-release')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - run: npm ci
+
+      - run: npm test
+
+      - run: npm run check-dist
+
+  release:
+    needs: tests # skipped too when the tests fail or are skipped
     runs-on: ubuntu-latest
     permissions:
       contents: write # create the release

@@ -1,4 +1,4 @@
-name: Update Coverage in README
+name: Tests
 on:
   # pull requests from forks get the checks too, they don't trigger `push` here
   pull_request:
@@ -13,8 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  update-coverage-in-readme:
-    name: Update Coverage in README
+  tests:
+    name: Tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -42,11 +42,12 @@ jobs:
       - name: Check Lint
         run: npm run lint
 
-      - name: Check Build
-        run: npm run build
-
       - name: Run Tests
         run: npm run test:coverage
+
+      # after the tests, so a dependency update that only needs a rebuild still shows their result
+      - name: Check Build and dist
+        run: npm run check-dist
 
       - name: Jest Coverage Comment
         id: coverageComment
@@ -81,7 +82,7 @@ jobs:
 
       - name: Create the badge
         if: github.ref == 'refs/heads/main'
-        uses: schneegans/dynamic-badges-action@v1.9.0
+        uses: schneegans/dynamic-badges-action@28b0fa8bdeb46170ac397105ece0c1fe58f68910 # v1.9.0
         with:
           auth: ${{ secrets.JEST_COVERAGE_COMMENT }}
           gistID: 5e90d640f8c212ab7bbac38f72323f80

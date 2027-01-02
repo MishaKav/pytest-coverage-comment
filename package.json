@@ -21,6 +21,7 @@
   "main": "dist/index.js",
   "scripts": {
     "build": "ncc build src/index.ts --license licenses.txt",
+    "check-dist": "npm run build && if [ -n \"$(git status --porcelain dist)\" ]; then echo '::error::dist is not up to date, run `npm ci && npm run build` and commit the dist folder'; exit 1; fi",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write 'src/**/*.ts'",
     "format-check": "prettier --check 'src/**/*.ts'",
