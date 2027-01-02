@@ -6,7 +6,7 @@
 
 #### Changes
 
-- maintenance release, no change in behavior
+- bump dev dependencies (#341)
 
 ## [Pytest Coverage Comment 1.13.4](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.4)
 
