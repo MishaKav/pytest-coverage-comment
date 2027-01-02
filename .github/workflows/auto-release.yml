@@ -4,7 +4,7 @@ run-name: 'Auto release: ${{ github.event.pull_request.title }}'
 # When a pull request with the `auto-release` label is merged into main:
 # 1. create the release for the version in package.json, with its CHANGELOG.md entry as the notes
 # 2. run the "Update Main Version" workflow, to move v1 to it
-# The pull request itself has to bump the version and add the changelog entry.
+# The version must not be released yet and needs a changelog entry, usually both come with the pull request.
 # GitHub doesn't run this workflow when the last commit of the pull request has `[skip ci]`.
 
 on:
