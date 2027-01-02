@@ -1,5 +1,13 @@
 # Changelog of the Pytest Coverage Comment
 
+## [Pytest Coverage Comment 1.13.5](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.5)
+
+**Release Date:** 2027-01-02
+
+#### Changes
+
+- bump dev dependencies (#341)
+
 ## [Pytest Coverage Comment 1.13.4](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.4)
 
 **Release Date:** 2027-01-02
