@@ -1,0 +1,88 @@
+name: Auto Release
+run-name: 'Auto release: ${{ github.event.pull_request.title }}'
+
+# When a pull request with the `auto-release` label is merged into main:
+# 1. create the release for the version in package.json, with its CHANGELOG.md entry as the notes
+# 2. move v1 to it
+# The pull request itself has to bump the version and add the changelog entry.
+
+on:
+  # runs after the merge and never checks out or runs the code of a pull request.
+  # `pull_request` would get a read-only token for forks
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'auto-release')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      major: ${{ steps.release.outputs.major }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Create release
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+
+          # read the files as they were merged, main may already have newer commits
+          version=$(git show "$MERGE_SHA:package.json" | jq -r .version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Unexpected version in package.json: $version"
+          tag="v$version"
+          major="${tag%%.*}"
+
+          if git rev-parse -q --verify "refs/tags/$tag" > /dev/null; then
+            # fine when this run is a retry, otherwise the version was not bumped
+            [ "$(git rev-parse "$tag^{commit}")" = "$MERGE_SHA" ] || fail "$tag is already released, bump the version in the pull request"
+          fi
+
+          # a retry of an old run must not move the major tag back
+          if git rev-parse -q --verify "refs/tags/$major" > /dev/null; then
+            git merge-base --is-ancestor "$major^{commit}" "$MERGE_SHA" || fail "$major already points to a newer commit than $tag"
+          fi
+
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "Release $tag already exists"
+          else
+            # the "#### Changes" part of this version's entry, up to the next version
+            changes=$(git show "$MERGE_SHA:CHANGELOG.md" | awk -v heading="## [Pytest Coverage Comment $version](" '
+              /^## / { found = index($0, heading) == 1; changes = 0; next }
+              found && /^#### Changes/ { changes = 1; next }
+              found && changes { print }
+            ')
+            [[ "$changes" =~ [^[:space:]] ]] || fail "No changes for $version in CHANGELOG.md"
+
+            previous=$(gh release view --json tagName --jq .tagName)
+            {
+              printf "## What's Changed\n%s\n\n" "$changes"
+              echo "**Full Changelog**: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...$tag"
+            } > "$RUNNER_TEMP/notes.md"
+
+            gh release create "$tag" --target "$MERGE_SHA" --title "$tag" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          fi
+
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "major=$major" >> "$GITHUB_OUTPUT"
+
+  update-main-version:
+    needs: release
+    permissions:
+      contents: write
+    uses: ./.github/workflows/update-main-version.yml
+    with:
+      target: ${{ needs.release.outputs.tag }}
+      major_version: ${{ needs.release.outputs.major }}

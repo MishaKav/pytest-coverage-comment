@@ -23,3 +23,7 @@ pytest-coverage-comment is a GitHub Action that comments on pull requests with p
 - `@actions/github` has ESM/CJS compatibility issues in test context: mock it with `vi.mock()` in tests
 - `@actions/core` v3+ and `@actions/github` v9+ are pure ESM, which is incompatible with ncc's webpack CJS bundling. Must stay on `@actions/core` v2.x and `@actions/github` v8.x until ncc supports ESM or the project switches bundlers
 - `vitest.config.mts` uses the `.mts` extension because the package is CJS (no `"type": "module"`); a `.ts` config triggers a Vite native-config-loader warning under vitest 5
+
+## Releasing
+
+Merging a PR with the `auto-release` label into `main` runs `.github/workflows/auto-release.yml`: it creates the release for the version in `package.json`, with that version's `CHANGELOG.md` entry as the notes, and moves `v1` to it. The PR itself must bump the version and add the changelog entry, in the existing format (`## [Pytest Coverage Comment X.Y.Z](...)`, then `#### Changes`), because the workflow parses it. Without the label nothing is released.

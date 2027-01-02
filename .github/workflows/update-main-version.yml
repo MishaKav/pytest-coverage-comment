@@ -12,6 +12,15 @@ on:
         description: The major version to update
         options:
           - v1
+  # used by auto-release.yml
+  workflow_call:
+    inputs:
+      target:
+        type: string
+        required: true
+      major_version:
+        type: string
+        required: true
 
 jobs:
   tag:
