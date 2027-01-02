@@ -96,11 +96,19 @@ jobs:
             previous=$(gh release view --json tagName --jq .tagName)
             compare="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...$tag"
             notes=$(printf "## What's Changed\n%s\n\n**Full Changelog**: %s" "$changes" "$compare")
-            gh release create "$tag" --target "$MERGE_SHA" --title "$tag" --notes "$notes" --latest
+            # GITHUB_TOKEN can't tag a commit that changes workflow files once main has moved past it (403),
+            # and that permission can't be granted to it
+            gh release create "$tag" --target "$MERGE_SHA" --title "$tag" --notes "$notes" --latest \
+              || fail "$tag was not released. If the error above is a 403, create the $tag release by hand on $MERGE_SHA, then run the Update Main Version workflow for it"
           fi
 
           # wait for it, so a failure there fails this run too.
           # a new main version (v2) has to be added to the options of that workflow first
           run_url=$(gh workflow run update-main-version.yml --ref main -f target="$tag" -f major_version="$main_version")
           echo "$run_url"
-          gh run watch "${run_url##*/}" --exit-status > /dev/null || fail "$tag is released, but $main_version was not moved: $run_url"
+          # `gh run watch` also fails on a temporary API error, e.g. when the new run has no jobs yet
+          for _ in 1 2 3; do
+            sleep 5
+            if gh run watch "${run_url##*/}" --exit-status > /dev/null; then exit 0; fi
+          done
+          fail "$tag is released, but $main_version was not moved: $run_url"
