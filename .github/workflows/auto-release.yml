@@ -7,11 +7,17 @@ run-name: 'Auto release: ${{ github.event.pull_request.title }}'
 # The pull request itself has to bump the version and add the changelog entry.
 
 on:
-  # runs after the merge and never checks out or runs the code of a pull request.
-  # `pull_request` would get a read-only token for forks
-  pull_request_target:
+  # the token is read-only for pull requests from forks and Dependabot, so a release
+  # has to come from a branch of this repository. GitHub blocks `pull_request_target`
+  # by default in public repositories
+  pull_request:
     types: [closed]
     branches: [main]
+
+# one release at a time, so an older one can't move v1 back.
+# Other pull requests get their own group, otherwise they could cancel a waiting release
+concurrency:
+  group: auto-release-${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'auto-release') && 'main' || github.run_id }}
 
 permissions:
   contents: read
