@@ -3,7 +3,7 @@ run-name: 'Auto release: ${{ github.event.pull_request.title }}'
 
 # When a pull request with the `auto-release` label is merged into main:
 # 1. create the release for the version in package.json, with its CHANGELOG.md entry as the notes
-# 2. move v1 to it
+# 2. run the "Update Main Version" workflow, to move v1 to it
 # The pull request itself has to bump the version and add the changelog entry.
 # GitHub doesn't run this workflow when the last commit of the pull request has `[skip ci]`.
 
@@ -29,7 +29,8 @@ jobs:
     if: github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'auto-release')
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write # create the release
+      actions: write # run the "Update Main Version" workflow
     steps:
       - uses: actions/checkout@v7
         with:
@@ -78,5 +79,8 @@ jobs:
             gh release create "$tag" --target "$MERGE_SHA" --title "$tag" --notes "$notes" --latest
           fi
 
-          # same as the "Update Main Version" workflow
-          git push origin "$MERGE_SHA:refs/tags/$major" --force
+          # wait for it, so a failure there fails this run too.
+          # a new major version has to be added to the options of that workflow first
+          run_url=$(gh workflow run update-main-version.yml --ref main -f target="$tag" -f major_version="$major")
+          echo "$run_url"
+          gh run watch "${run_url##*/}" --exit-status > /dev/null || fail "$tag is released, but $major was not moved: $run_url"
