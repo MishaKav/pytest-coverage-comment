@@ -248,6 +248,34 @@ describe('getWarnings', () => {
     );
     expect(getWarnings(content)).toBe(0);
   });
+
+  test.each([
+    ['=== 219 passed, 1 skipped, 2441 warnings in 469.61s (0:07:49) ===', 2441],
+    ['=== 10 passed, 1 warning in 0.05s ===', 1],
+    ['=== 1 passed, 3 warnings, 1 error in 0.13s ===', 3],
+    ['=== 1 warning, 2 errors in 0.13s ===', 1],
+    ['=== 2 passed, 2 warnings, 3 subtests passed in 0.04s ===', 2],
+    ['1 passed, 1 warning in 0.03s', 1],
+    ['=== 1 passed, 2 warnings in 0.05 seconds ===', 2],
+    ['=== 33 passed in 4.68s ===', 0],
+  ])('should count the warnings of "%s"', (line, expected) => {
+    expect(getWarnings(`TOTAL    4    1    75%\n${line}\n`)).toBe(expected);
+  });
+
+  test.each([
+    ['=== 1 failed, 1 passed, 2 warnings in 0.05s ===', 2],
+    ['=== 1 failed, 1 passed in 0.05s ===', 0],
+  ])('should skip similar lines of a failed test: "%s"', (line, expected) => {
+    const content = [
+      '----------------------------- Captured stdout call -----------------------------',
+      '=== 7 passed, 1 warning in 0.10s ===',
+      '_______________ coverage: platform linux, python 3.14.6-final-0 ________________',
+      'TOTAL    4    1    75%',
+      'FAILED test_a.py::test_n - TimeoutError: gave up after 3 attempts in 1.50s',
+      line,
+    ].join('\n');
+    expect(getWarnings(content)).toBe(expected);
+  });
 });
 
 describe('getCoverageReport', () => {

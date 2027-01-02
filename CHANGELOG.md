@@ -1,5 +1,13 @@
 # Changelog of the Pytest Coverage Comment
 
+## [Pytest Coverage Comment 1.13.4](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.4)
+
+**Release Date:** 2027-01-02
+
+#### Changes
+
+- fix the `warnings` output being `0` for txt reports when pytest reports exactly one warning, or when errors come after the warnings in its summary line. The number is now read from the last summary line, so a similar line printed by a failed test is no longer counted (#343), thanks to [@yuuki4135](https://github.com/yuuki4135) for contribution
+
 ## [Pytest Coverage Comment 1.13.3](https://github.com/MishaKav/pytest-coverage-comment/tree/v1.13.3)
 
 **Release Date:** 2026-12-27
