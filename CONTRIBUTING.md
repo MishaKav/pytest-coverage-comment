@@ -18,6 +18,7 @@ Thanks for your interest in contributing! This document provides guidelines for 
    npm run format-check  # Check formatting
    npm run build         # Bundle the action
    ```
+5. **Commit the `dist/` folder** too, CI fails when it doesn't match a fresh build
 
 ## Making Changes
 
